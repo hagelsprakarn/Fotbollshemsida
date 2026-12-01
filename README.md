@@ -68,11 +68,11 @@ JodaFoot kan installeras som en app. Öppna hemsidan i mobilens webbläsare och 
 | Källa | Används till |
 |---|---|
 | [football-data.org](https://www.football-data.org/) | Matcher, resultat, tabeller, skytteligor, lag och trupper |
-| [ESPN](https://www.espn.com/soccer/) (öppet API) | Laguppställningar, målskyttar, arenor och klubbmärken |
+| [ESPN](https://www.espn.com/soccer/) (öppet API) | Laguppställningar, förväntade startelvor, målskyttar, arenor och klubbmärken |
 | [Wikipedia](https://en.wikipedia.org/) | Spelarnas karriär, landslag och meriter, övergångar, reservbilder och var arenorna ligger |
 | [TheSportsDB](https://www.thesportsdb.com/) | Spelarbilder |
 | [Open-Meteo](https://open-meteo.com/) | Vädret vid avspark |
-| [Premier League Fantasy](https://fantasy.premierleague.com/) | Skadelistan (bara Premier League) |
+| [Premier League Fantasy](https://fantasy.premierleague.com/) | Skadelistan och spelarnas form (bara Premier League) |
 | BBC, Sky Sports, The Guardian, Aftonbladet, Expressen | Nyheter (RSS-flöden) |
 
 Texter och bilder från Wikipedia och Wikimedia är licensierade under [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/).

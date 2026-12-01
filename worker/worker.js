@@ -432,6 +432,68 @@ async function forraStartelvan(sammanfattning, lagId, fore) {
   return trupp ? forenkla(trupp) : null;
 }
 
+// Trupperna i en spelad match, i den form som den förväntade startelvan räknas på (js/startelva.js):
+// { klar, turnering, datum, lag: [{ id, formation, spelare: [...] }] }
+function matchensTrupper(sammanfattning) {
+  const huvud = sammanfattning.header || {};
+  const tavling = (huvud.competitions && huvud.competitions[0]) || {};
+  return {
+    klar: espnKlar(sammanfattning),
+    turnering: (huvud.league && huvud.league.slug) || "",
+    datum: tavling.date || "",
+    lag: (sammanfattning.rosters || []).map(function (lag) {
+      return {
+        id: lag.team.id,
+        formation: lag.formation || "",
+        spelare: (lag.roster || []).map(function (p) {
+          const siffror = {};
+          (p.stats || []).forEach(function (s) { siffror[s.name] = s.value; });
+          // Minuterna då spelaren byttes in eller ut
+          const byten = (p.plays || []).filter(function (h) { return h.substitution; }).map(function (h) {
+            return Math.min(90, parseInt(h.clock && h.clock.displayValue, 10) || 90);
+          });
+          const ut = p.subbedOut && byten.length > 0 ? byten[byten.length - 1] : 90;
+          let minuter = 0;
+          if (p.starter) minuter = ut;
+          else if (p.subbedIn) minuter = Math.max(1, ut - (byten.length > 0 ? byten[0] : 70));
+          return {
+            id: p.athlete.id,
+            namn: p.athlete.displayName,
+            efternamn: p.athlete.lastName || p.athlete.displayName,
+            nummer: p.jersey,
+            position: (p.position && p.position.abbreviation) || "",
+            startar: Boolean(p.starter),
+            ersatte: (p.subbedInFor && p.subbedInFor.athlete && p.subbedInFor.athlete.id) || "",
+            minuter: minuter,
+            mal: siffror.totalGoals || 0,
+            assist: siffror.goalAssists || 0,
+            rott: (siffror.redCards || 0) > 0
+          };
+        })
+      };
+    })
+  };
+}
+
+// Spelarna i lagets trupp och deras grova position: { id: "G"/"D"/"M"/"F" }
+async function hamtaLagtrupp(liga, lagId) {
+  const data = await hamtaEspn("/" + liga + "/teams/" + lagId + "/roster");
+  const trupp = {};
+  (data.athletes || []).forEach(function (p) {
+    trupp[p.id] = (p.position && p.position.abbreviation) || "";
+  });
+  return trupp;
+}
+
+// Id för lagets senaste matcher före "fore", nyast först
+function senasteMatcher(sammanfattning, lagId, fore) {
+  const lag = (sammanfattning.lastFiveGames || []).find(function (l) { return l.team.id === lagId; });
+  return ((lag && lag.events) || [])
+    .filter(function (e) { return e.gameDate < fore; })
+    .sort(function (a, b) { return b.gameDate.localeCompare(a.gameDate); })
+    .map(function (e) { return e.id; });
+}
+
 // Svarar med { typ: "riktig" | "forvantad" | "saknas", lag: [hemma, borta] }
 // Letar upp samma match hos ESPN som football-datas match (samma dag, samma lag).
 // Svaret { liga, id, hemmaId, bortaId, utcDate } ändras inte, så det sparas ett dygn
@@ -500,7 +562,17 @@ async function hamtaUppstallning(matchId, env, ctx) {
     forraStartelvan(sammanfattning, espn.bortaId, espn.utcDate)
   ]);
   if (!lag[0] && !lag[1]) return { typ: "saknas", orsak: "Inga tidigare startelvor hittades" };
-  return { typ: "forvantad", lag: lag };
+  // Hemsidan räknar ut en bättre förväntad elva (js/startelva.js) av lagens senaste matcher
+  return {
+    typ: "forvantad",
+    lag: lag,
+    underlag: {
+      liga: espn.liga,
+      lag: [espn.hemmaId, espn.bortaId].map(function (lagId) {
+        return { id: lagId, matcher: senasteMatcher(sammanfattning, lagId, espn.utcDate) };
+      })
+    }
+  };
 }
 
 // ============================================
@@ -943,7 +1015,7 @@ async function hamtaSkador() {
   const lagTraff = /"id":(\d+),[^{}]*?"name":"([^"]+)"[^{}]*?"short_name":"([^"]+)"/g;
   let traff;
   while ((traff = lagTraff.exec(lagDel)) !== null) {
-    lag[traff[1]] = { namn: FPL_NAMN[traff[2]] || traff[2], kort: traff[3], spelare: [] };
+    lag[traff[1]] = { namn: FPL_NAMN[traff[2]] || traff[2], kort: traff[3], spelare: [], form: [] };
   }
 
   // Spelarna: dela upp listan i en bit per spelare och läs bara de som inte är friska.
@@ -953,6 +1025,22 @@ async function hamtaSkador() {
   const spelarDel = text.slice(text.lastIndexOf('"elements":['));
   const bitar = spelarDel.slice(spelarDel.indexOf("[{") + 2, spelarDel.lastIndexOf("}]")).split(/\},\{"can_transact":/);
   bitar.forEach(function (bit, i) {
+    // Spelare i form: Fantasy-formen är snittpoängen per match de senaste 30 dagarna
+    const form = bit.match(/"form":"([\d.]+)"/);
+    if (form && Number(form[1]) >= 3) {
+      const falt = function (namn) {
+        const m = bit.match(new RegExp('"' + namn + '":("(?:[^"\\\\]|\\\\.)*"|\\d+)'));
+        return m ? JSON.parse(m[1]) : "";
+      };
+      const formlag = lag[falt("team")];
+      if (formlag) {
+        formlag.form.push({
+          namn: (falt("first_name") + " " + falt("second_name")).trim(),
+          kortnamn: falt("web_name"),
+          form: Number(form[1])
+        });
+      }
+    }
     if (!/"status":"[ids]"/.test(bit)) return;
     let spelare;
     try {
@@ -1018,7 +1106,7 @@ export default {
 
     // /skador ger skadade, tveksamma och avstängda spelare i alla Premier League-lag, sparade i 30 minuter
     if (url.pathname === "/skador") {
-      const cacheNyckel = new Request("https://cache.lokal/skador");
+      const cacheNyckel = new Request("https://cache.lokal/skador-v2");
       let svar = await caches.default.match(cacheNyckel);
       if (!svar) {
         let data;
@@ -1205,6 +1293,41 @@ export default {
       return svar;
     }
 
+    // Underlag till den förväntade startelvan:
+    // /trupper?id=123 ger trupperna i en spelad match (ESPN:s id), sparade i 30 dagar
+    // /lagtrupp?liga=eng.1&id=123 ger ett lags hela trupp, sparad i 12 timmar
+    if (url.pathname === "/trupper" || url.pathname === "/lagtrupp") {
+      const id = url.searchParams.get("id") || "";
+      const liga = url.searchParams.get("liga") || "";
+      const arTrupper = url.pathname === "/trupper";
+      if (!/^\d+$/.test(id) || (!arTrupper && !Object.values(ESPN_LIGOR).includes(liga))) {
+        return new Response("Saknar id eller liga", { status: 400, headers: headers });
+      }
+
+      const cacheNyckel = new Request("https://cache.lokal" + url.pathname + "/" + liga + "/" + id);
+      let svar = await caches.default.match(cacheNyckel);
+      if (!svar) {
+        let data;
+        try {
+          data = arTrupper
+            ? matchensTrupper(await hamtaEspn("/all/summary?event=" + id))
+            : await hamtaLagtrupp(liga, id);
+        } catch (fel) {
+          return new Response("Kunde inte hämta truppen", { status: 502, headers: headers });
+        }
+        const sekunder = !arTrupper ? 43200 : (data.klar ? 2592000 : 300);
+        svar = new Response(JSON.stringify(data), {
+          headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=" + sekunder }
+        });
+        ctx.waitUntil(caches.default.put(cacheNyckel, svar.clone()));
+      }
+      svar = new Response(svar.body, svar);
+      for (const [namn, varde] of Object.entries(headers)) {
+        svar.headers.set(namn, varde);
+      }
+      return svar;
+    }
+
     // /uppstallning?id=123 ger laguppställningarna för en match.
     // Färdiga matcher sparas ett dygn, annars 10 minuter.
     if (url.pathname === "/uppstallning") {
@@ -1213,7 +1336,7 @@ export default {
         return new Response("Saknar match-id", { status: 400, headers: headers });
       }
 
-      const cacheNyckel = new Request("https://cache.lokal/uppstallning/" + matchId);
+      const cacheNyckel = new Request("https://cache.lokal/uppstallning-v2/" + matchId);
       let svar = await caches.default.match(cacheNyckel);
       if (!svar) {
         let data;

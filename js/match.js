@@ -273,8 +273,11 @@ function byggPlanhalva(lag, arHemma, lagnamn) {
       // Varje spelare på planen är en länk till spelarsidan
       const ruta = skapa("a", "ma-spelare");
       ruta.href = spelarLank(spelare.namn, lagnamn);
-      ruta.title = spelare.namn;
-      ruta.appendChild(byggAnsikte(spelare, lagnamn));
+      ruta.title = spelare.namn + (spelare.info ? "\n" + spelare.info : "");
+      const ansikte = skapa("div", "ma-ansiktsruta");
+      ansikte.appendChild(byggAnsikte(spelare, lagnamn));
+      if (spelare.tveksam) ansikte.appendChild(skapa("span", "ma-marke tveksam", "?"));
+      ruta.appendChild(ansikte);
       ruta.appendChild(skapa("div", "ma-namn", spelare.efternamn));
       radElement.appendChild(ruta);
     });
@@ -293,7 +296,9 @@ function byggUppstallning(data, match) {
   }
 
   if (data.typ === "forvantad") {
-    sektion.appendChild(skapa("p", "ma-forklaring", "Förväntade startelvor: lagens startelvor från deras förra match."));
+    sektion.appendChild(skapa("p", "ma-forklaring", data.analys
+      ? "Förväntade startelvor, uträknade från de senaste matcherna, frånvaro och form."
+      : "Förväntade startelvor: lagens startelvor från deras förra match."));
   }
 
   // Lagnamn och formation. På datorn står de bredvid varandra ovanför den liggande planen,
@@ -403,10 +408,132 @@ function byggSkadelista(skador, match) {
   return sektion;
 }
 
+// ============================================
+// FÖRVÄNTAD STARTELVA
+// Hämtar underlaget och låter js/startelva.js räkna ut elvorna
+// ============================================
+
+// Spelade matcher ändras inte, så de behöver bara hämtas en gång
+const hamtadeTrupper = {};
+
+function hamtaTrupper(id) {
+  if (!hamtadeTrupper[id]) {
+    hamtadeTrupper[id] = hamtaFranApi("/trupper?id=" + id).then(function (data) {
+      if (!data) delete hamtadeTrupper[id];   // försök igen nästa gång
+      return data;
+    });
+  }
+  return hamtadeTrupper[id];
+}
+
+async function raknaUtStartelva(lag, liga, fdLag, match, skador) {
+  const svar = await Promise.all([
+    Promise.all(lag.matcher.map(hamtaTrupper)),
+    hamtaFranApi("/lagtrupp?liga=" + liga + "&id=" + lag.id)
+  ]);
+  const matcher = svar[0].filter(Boolean).map(function (m) {
+    const eget = m.lag.find(function (l) { return l.id === lag.id; });
+    return eget ? { turnering: m.turnering, datum: m.datum, formation: eget.formation, spelare: eget.spelare } : null;
+  }).filter(Boolean);
+  if (matcher.filter(harElva).length < 2) return null;   // för lite att räkna på
+
+  const skadelag = skador ? skador.find(function (s) { return sammaLag(s, fdLag); }) : null;
+  return beraknaStartelva(matcher, {
+    turnering: liga,
+    trupp: svar[1] && Object.keys(svar[1]).length >= 15 ? svar[1] : null,
+    harSkadelista: Boolean(skadelag),
+    franvaro: function (spelare) {
+      return skadelag ? bedomFranvaro(hittaFantasy(spelare.namn, skadelag.spelare), match.utcDate) : null;
+    },
+    form: function (spelare) {
+      if (!skadelag || !skadelag.form) return null;
+      const f = hittaFantasy(spelare.namn, skadelag.form);
+      return f ? Math.min(1, f.form / 8) : 0;
+    }
+  });
+}
+
+// Byter ut förra matchens elvor mot de uträknade. Går det inte att räkna ut en elva
+// visas lagets förra startelva som tidigare.
+async function raknaUtStartelvor(uppstallning, match, skador) {
+  if (!uppstallning.underlag) return;
+  try {
+    const elvor = await Promise.all([match.homeTeam, match.awayTeam].map(function (fdLag, i) {
+      return raknaUtStartelva(uppstallning.underlag.lag[i], uppstallning.underlag.liga, fdLag, match, skador);
+    }));
+    if (!elvor[0] || !elvor[1]) return;
+    elvor.forEach(function (elva) {
+      elva.rader.forEach(function (rad) {
+        rad.forEach(function (s) {
+          s.info = "Har startat " + s.starter + " av de " + elva.antalMatcher + " senaste matcherna" +
+            (s.tveksam ? "\n" + s.tveksam : "");
+        });
+      });
+    });
+    uppstallning.lag = elvor;
+    uppstallning.analys = true;
+  } catch (fel) {
+    console.error("Kunde inte räkna ut startelvorna:", fel);
+  }
+}
+
+// "2 mål, 1 assist"
+function formText(spelare) {
+  const delar = [];
+  if (spelare.mal > 0) delar.push(spelare.mal + " mål");
+  if (spelare.assist > 0) delar.push(spelare.assist + " assist");
+  return delar.join(", ");
+}
+
+// Högra rutan inför matchen: vilka som är borta, tveksamma och i form
+function visaAnalys(sidokort, data, match) {
+  sidokort.replaceChildren(skapa("h2", "fo-sidorubrik", "Analys"));
+
+  function grupp(rubrik, rader, lagnamn) {
+    if (rader.length === 0) return;
+    sidokort.appendChild(skapa("div", "ma-analysrubrik", rubrik));
+    rader.forEach(function (r) {
+      const rad = skapa("a", "ma-analysrad");
+      rad.href = spelarLank(r.namn, lagnamn);
+      rad.appendChild(skapa("span", "ma-analysnamn", r.namn));
+      rad.appendChild(skapa("span", "ma-analysinfo", r.info));
+      sidokort.appendChild(rad);
+    });
+  }
+
+  [match.homeTeam, match.awayTeam].forEach(function (fdLag, i) {
+    const lag = data.lag[i];
+    const lagnamn = fdLag.name || fdLag.shortName;
+    const elvan = lag.rader.reduce(function (a, b) { return a.concat(b); }, []);
+    sidokort.appendChild(skapa("h3", "re-turnering", fdLag.shortName || fdLag.name));
+    // Högst sju rader per lag, så att båda lagen får plats
+    const borta = lag.borta.slice(0, 4);
+    const tveksamma = elvan.filter(function (s) { return s.tveksam; }).slice(0, 2);
+    grupp("Borta", borta.map(function (s) {
+      return { namn: s.namn, info: s.orsak };
+    }), lagnamn);
+    grupp("Tveksamma", tveksamma.map(function (s) {
+      return { namn: s.namn, info: s.tveksam };
+    }), lagnamn);
+    grupp("I form", elvan.filter(function (s) { return s.mal + s.assist >= 2; })
+      .sort(function (a, b) { return b.mal + 0.7 * b.assist - a.mal - 0.7 * a.assist; })
+      .slice(0, Math.min(3, 7 - borta.length - tveksamma.length)).map(function (s) {
+        return { namn: s.namn, info: formText(s) };
+      }), lagnamn);
+  });
+  sidokort.appendChild(skapa("p", "ma-analysfot", "Räknat på lagens fem senaste matcher." +
+    (data.underlag.liga === "eng.1" ? "" : " Skadelista finns bara för Premier League, annars räknas den som saknades i truppen senast.")));
+}
+
 // Högra rutan: avbytarna för båda lagen
 function visaAvbytare(data, match) {
   const sidokort = document.getElementById("sidokort");
   sidokort.replaceChildren(skapa("h2", "fo-sidorubrik", "Avbytare"));
+
+  if (data && data.analys) {
+    visaAnalys(sidokort, data, match);
+    return;
+  }
 
   if (!data || data.typ !== "riktig") {
     sidokort.appendChild(skapa("p", "re-meddelande", "Avbytarna visas när laguppställningen är släppt."));
@@ -451,6 +578,10 @@ async function visaMatch() {
       kort.replaceChildren(skapa("p", "mr-meddelande", "Kunde inte hämta matchen. Vänta en minut och ladda om sidan."));
     }
     return;
+  }
+
+  if (uppstallning && uppstallning.typ === "forvantad") {
+    await raknaUtStartelvor(uppstallning, match, skador);
   }
 
   document.title = "JodaFoot – " + (match.homeTeam.shortName || match.homeTeam.name) +

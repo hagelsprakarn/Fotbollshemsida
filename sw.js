@@ -25,6 +25,7 @@ const FILER = [
   "js/ligor.js",
   "js/matcher.js",
   "js/match.js",
+  "js/startelva.js",
   "js/nyheter.js",
   "js/sok.js",
   "js/spelare.js",

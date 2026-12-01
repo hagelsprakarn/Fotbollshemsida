@@ -117,22 +117,15 @@ async function visaMatcher() {
       a.utcDate.localeCompare(b.utcDate);
   });
 
-  // Dela upp matcherna i sidor med MATCHER_PER_SIDA på varje.
-  // Varje sida får en rubrik varje gång turneringen byter (och alltid överst).
-  const sidor = [];
-  data.matches.forEach(function (match, i) {
-    if (i % MATCHER_PER_SIDA === 0) {
-      sidor.push(skapa("div", "mr-sida"));
-    }
-    const sida = sidor[sidor.length - 1];
-    const forra = data.matches[i - 1];
-    if (i % MATCHER_PER_SIDA === 0 || forra.competition.name !== match.competition.name) {
-      sida.appendChild(skapa("h2", "mr-dag", match.competition.name));
-    }
-    sida.appendChild(byggMatchrad(match));
+  // Dela upp matcherna i sidor med så många som får plats. Turneringens namn står överst
+  // på varje sida och varje gång turneringen byter.
+  const delar = data.matches.map(function (match) {
+    return { element: byggMatchrad(match), rubrik: match.competition.name };
   });
-
-  visaSidor(lista, sidor);
+  await document.fonts.ready;   // typsnittet måste vara laddat innan raderna mäts
+  ritaOmMatcher = visaAnpassade(lista, function () {
+    return delaUppISidor(lista, delar, false, function (namn) { return skapa("h2", "mr-dag", namn); });
+  });
 }
 
 // Hämtar dagens matcher igen och uppdaterar ställning och status på raderna
@@ -140,13 +133,19 @@ async function uppdateraMatcher() {
   if (matchrader.size === 0) return;
   const data = await hamtaFranApi("/matches?competitions=" + TURNERINGAR);
   if (!data) return;
+  let nyHojd = false;
   data.matches.forEach(function (match) {
     const delar = matchrader.get(match.id);
-    if (delar) fyllMitten(delar.mitten, delar.rad, match);
+    if (!delar) return;
+    const hojd = delar.mitten.childElementCount;
+    fyllMitten(delar.mitten, delar.rad, match);
+    if (delar.mitten.childElementCount !== hojd) nyHojd = true;   // t.ex. när LIVE dyker upp
   });
+  if (nyHojd && ritaOmMatcher) ritaOmMatcher();
 }
 
-const MATCHER_PER_SIDA = 6;
+// Ritar om matchlistan (sätts när den har visats)
+let ritaOmMatcher = null;
 
 visaMatcher();
 // Uppdatera listan varje minut (lite mer än API-cachens 60 sekunder)
@@ -231,34 +230,26 @@ async function visaResultat() {
     turneringar.get(namn).push(match);
   });
 
-  // Resultaten delas upp i sidor med RESULTAT_PER_SIDA matcher, som man bläddrar mellan
+  // Resultaten delas upp i sidor med så många matcher som får plats, som man bläddrar mellan
   // med pilarna längst ner. Varje sida får turneringens namn överst och när den byter.
-  const sidor = [];
-  let antal = 0;
+  const delar = [];
   turneringar.forEach(function (lista, namn) {
-    lista.forEach(function (match, i) {
-      const nySida = antal % RESULTAT_PER_SIDA === 0;
-      if (nySida) sidor.push(skapa("div", "mr-sida"));
-      const sida = sidor[sidor.length - 1];
-      if (nySida || i === 0) sida.appendChild(skapa("h3", "re-turnering", namn));
-      sida.appendChild(byggResultat(match));
-      antal++;
-    });
+    lista.forEach(function (match) { delar.push({ element: byggResultat(match), rubrik: namn }); });
   });
 
   const yta = skapa("div", "bladdra-kort re-yta");
   sidokort.appendChild(yta);
   // Rutan uppdateras varje minut, då ska man stanna kvar på den sida man har bläddrat till.
   // Piltangenterna bläddrar i matchlistan, inte här.
-  visaSidor(yta, sidor, {
+  visaAnpassade(yta, function () {
+    return delaUppISidor(yta, delar, true, function (namn) { return skapa("h3", "re-turnering", namn); });
+  }, {
     pilarNere: true,
     tangenter: false,
     start: resultatSida,
     vidByte: function (nr) { resultatSida = nr; }
   });
 }
-
-const RESULTAT_PER_SIDA = 5;
 let resultatSida = 0;
 
 visaResultat();

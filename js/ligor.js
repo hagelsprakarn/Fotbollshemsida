@@ -289,7 +289,9 @@ async function visaSkytteliga(huvudkort, liga) {
   });
 
   await document.fonts.ready;   // typsnittet måste vara laddat innan raderna mäts
-  visaSidor(huvudkort, sidorMedTabell(huvudkort, huvud, rader, "liga-tabell sk-tabell"));
+  visaAnpassade(huvudkort, function () {
+    return sidorMedTabell(huvudkort, huvud, rader, "liga-tabell sk-tabell");
+  });
 }
 
 // ============================================

@@ -84,11 +84,118 @@ function visaSidor(lista, sidor, installningar) {
   // Är listan inte längre på sidan (t.ex. när man har bytt flik) gör tangenterna ingenting.
   if (installningar.tangenter !== false) {
     document.addEventListener("keydown", function (e) {
-      if (!document.body.contains(lista) || lista.closest("[hidden]")) return;
+      if (!document.body.contains(ruta) || ruta.closest("[hidden]")) return;
       if (e.key === "ArrowRight") byt(1);
       if (e.key === "ArrowLeft") byt(-1);
     });
   }
 
   uppdatera();
+
+  // Det som lades till i kortet, så att visaAnpassade kan ta bort det igen
+  return installningar.pilarNere ? [ruta, vanster.parentElement] : [ruta, vanster, hoger, raknare];
+}
+
+// Delar upp element i sidor så att varje sida får så många som får plats i "lista" på den
+// skärm man har. Elementen läggs ett i taget i en osynlig provsida, och när det blir fullt
+// börjar en ny sida (varje sida har minst ett element).
+// delar = [{ element, rubrik }], där rubrik är frivillig: den skrivs överst på varje sida och
+// varje gång den ändras, t.ex. turneringens namn. "byggRubrik" gör rubriken till ett element.
+function delaUppISidor(lista, delar, pilarNere, byggRubrik) {
+  function ruta(klass) {
+    const element = document.createElement("div");
+    element.className = klass;
+    return element;
+  }
+
+  // Provsidan ser ut precis som den riktiga, med lika mycket plats för sidnumret
+  const provruta = ruta("mr-sidruta");
+  const provfot = ruta(pilarNere ? "mr-sidfot" : "mr-raknare");
+  provruta.style.visibility = "hidden";
+  provfot.style.visibility = "hidden";
+  if (pilarNere) {
+    const pil = document.createElement("button");
+    pil.className = "mr-pil nere";
+    pil.textContent = "›";
+    provfot.appendChild(pil);
+  } else {
+    provfot.textContent = "1 / 1";
+  }
+  lista.appendChild(provruta);
+  lista.appendChild(provfot);
+
+  const sidor = [];
+  let sida;
+  let antal;
+  let rubrik;
+  function nySida() {
+    sida = ruta("mr-sida");
+    antal = 0;
+    rubrik = undefined;
+    provruta.replaceChildren(sida);
+    sidor.push(sida);
+  }
+  function laggTill(del) {
+    if (del.rubrik !== undefined && del.rubrik !== rubrik) {
+      sida.appendChild(byggRubrik(del.rubrik));
+      rubrik = del.rubrik;
+    }
+    sida.appendChild(del.element);
+    antal++;
+  }
+
+  nySida();
+  delar.forEach(function (del) {
+    const innan = sida.children.length;
+    laggTill(del);
+    const forHog = del.element.getBoundingClientRect().bottom > sida.getBoundingClientRect().bottom;
+    if (forHog && antal > 1) {
+      // Ta tillbaka elementet (och dess rubrik) och börja om på en ny sida
+      while (sida.children.length > innan) sida.lastElementChild.remove();
+      nySida();
+      laggTill(del);
+    }
+  });
+
+  provruta.remove();
+  provfot.remove();
+  return sidor;
+}
+
+// Som visaSidor, men "byggSidor" är en funktion som delar upp innehållet. Den körs igen när
+// fönstret ändrar storlek, så att sidorna alltid passar skärmen. Svarar med en funktion som
+// ritar om listan (behövs om innehållet har ändrat höjd).
+function visaAnpassade(lista, byggSidor, installningar) {
+  installningar = installningar || {};
+  let nuvarande = installningar.start || 0;
+  let delarna = [];
+
+  function rita() {
+    delarna.forEach(function (element) { element.remove(); });
+    const egna = Object.assign({}, installningar, {
+      start: nuvarande,
+      vidByte: function (nr) {
+        nuvarande = nr;
+        if (installningar.vidByte) installningar.vidByte(nr);
+      }
+    });
+    delarna = visaSidor(lista, byggSidor(), egna);
+  }
+
+  let vantar;
+  function vidStorlek() {
+    clearTimeout(vantar);
+    vantar = setTimeout(function () {
+      // Listan finns inte kvar (t.ex. bytt flik): sluta lyssna
+      if (!document.body.contains(lista)) {
+        window.removeEventListener("resize", vidStorlek);
+        return;
+      }
+      rita();
+    }, 200);
+  }
+  window.addEventListener("resize", vidStorlek);
+
+  rita();
+  return rita;
 }

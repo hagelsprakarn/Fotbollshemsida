@@ -1474,11 +1474,22 @@ tr.trupp-lank:hover td.lag span,
 /* På datorn ligger planen ner: hemmalaget till vänster (målvakten längst till
    vänster), bortalaget till höger. Då får planen plats i rutan. */
 @media (min-width: 801px) {
+  /* Planen fyller den plats som är kvar i rutan, oavsett skärmens storlek */
+  .ma-uppstallning {
+    grid-template-rows: auto auto minmax(220px, 1fr);
+    align-content: stretch;
+  }
+  .ma-formation {
+    margin: 0.3vh 1.2vw;
+  }
   .ma-plan {
     flex-direction: row-reverse;
-    aspect-ratio: 5 / 3;
-    width: min(calc(100% - 4vw), calc((76.9vh - 330px) * 5 / 3));
-    margin: 0 auto;
+    aspect-ratio: auto;
+    width: auto;
+    min-height: 0;
+    margin: 0 1.2vw;
+    /* Ansikten och namn räknas på planens egen storlek (cqw/cqh) */
+    container-type: size;
     background: repeating-linear-gradient(90deg, #2f8f46 0, #2f8f46 10%, #2a8340 10%, #2a8340 20%);
   }
   .ma-plan::before {
@@ -1489,12 +1500,16 @@ tr.trupp-lank:hover td.lag span,
     border-top: none;
     border-left: 2px solid rgba(255, 255, 255, 0.5);
   }
+  .ma-plan::after {
+    width: auto;
+    height: 36%;
+  }
   /* min-width: 0 låter planhalvan krympa sina kolumner, annars hamnar lag med
      fem rader (t.ex. 3-1-4-2) delvis utanför planen */
   .ma-halva {
     min-width: 0;
     flex-direction: row;
-    padding: 0 0.5vw;
+    padding: 0 0.3cqw;
   }
   .ma-halva.hemma {
     flex-direction: row;
@@ -1512,10 +1527,56 @@ tr.trupp-lank:hover td.lag span,
   .ma-spelare {
     width: 100%;
   }
+  /* Upp till fem spelare ska få plats i höjd: ansikte + namn blir högst 19 % av planen */
   .ma-ansikte,
   .ma-nummer {
-    width: clamp(28px, 2.3vw, 44px);
-    height: clamp(28px, 2.3vw, 44px);
+    width: min(12.5cqh, 6cqw, 60px);
+    height: min(12.5cqh, 6cqw, 60px);
+  }
+  .ma-nummer {
+    font-size: min(5cqh, 2.4cqw, 18px);
+  }
+  .ma-namn {
+    margin-top: 1px;
+    font-size: min(4.2cqh, 1.6cqw, 14px);
+    line-height: 1.25;
+  }
+}
+
+/* Laptopar och mindre fönster: använd de tomma ytorna. Menyn och rutorna får mer
+   bredd och höjd. Stora skärmar behåller designerns layout. */
+@media (min-width: 801px) and (max-width: 1700px), (min-width: 801px) and (max-height: 820px) {
+  .startsida-layout {
+    grid-template-columns: 2% minmax(96px, 10%) 2% minmax(0, 1fr) 2% minmax(180px, 15%) 2%;
+    padding-top: 3vh;
+  }
+  .huvudkort,
+  .sidokort {
+    height: 94vh;
+    border-radius: 20px;
+  }
+  .kort-rubrik {
+    padding-top: 1vh;
+    font-size: clamp(20px, 2vw, 34px);
+  }
+  .sidomeny a {
+    font-size: clamp(14px, 1.2vw, 20px);
+  }
+}
+
+/* Stora skärmar: matchsidans ruta blir bredare än de andra, så att namnen på planen
+   blir stora nog att läsa */
+@media (min-width: 1701px) and (min-height: 821px) {
+  #match {
+    grid-column: 3 / 6;
+    margin: 0 6vw;
+  }
+}
+@media (min-width: 801px) {
+  .ma-lagrad {
+    width: min(100% - 4vw, 640px);
+    margin-left: auto;
+    margin-right: auto;
   }
 }
 
@@ -1729,6 +1790,8 @@ tr.trupp-lank:hover td.lag span,
      så att lag med fem rader (t.ex. 3-1-4-2) får plats. */
   .ma-plan {
     aspect-ratio: 9 / 16;
+    width: min(100% - 4vw, 480px);   /* på surfplatta blir planen annars jättehög */
+    margin: 0 auto;
   }
   .ma-uppstallning {
     grid-template-columns: 1fr;

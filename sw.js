@@ -32,6 +32,7 @@ const FILER = [
   "js/spelare.js",
   "manifest.json",
   "ikoner/ikon-192.png",
+  "ikoner/logga.svg",
   "ikoner/ikon-512.png"
 ];
 

@@ -1921,6 +1921,19 @@ tr.trupp-lank:hover td.lag span,
   object-fit: contain;
   object-position: center;
 }
+/* Loggan uppe till vänster, leder till Matcher */
+.sidlogga {
+  display: block;
+  justify-self: start;
+}
+.sidlogga img {
+  display: block;
+  width: auto;
+  height: 46px;
+}
+.sidlogga:hover {
+  filter: brightness(1.1);
+}
 /* Datorn: sökfältet får en egen rad ovanför korten, mitt över det stora kortet */
 @media (min-width: 801px) {
   .startsida-layout {
@@ -1933,6 +1946,15 @@ tr.trupp-lank:hover td.lag span,
     justify-self: center;
     width: min(100%, 560px);
   }
+  /* Loggan börjar där menyn börjar och får sticka upp ovanför sökfältets rad */
+  .sidlogga {
+    grid-column: 2 / 4;
+    grid-row: 1;
+    margin-top: -1.9vh;
+  }
+  .sidlogga img {
+    height: 9.6vh;
+  }
   .sidomeny,
   .huvudkort,
   .sidokort {
@@ -1942,12 +1964,21 @@ tr.trupp-lank:hover td.lag span,
 /* Laptopar: raden är så låg som möjligt, så att korten får resten av höjden */
 @media (min-width: 801px) and (max-width: 1700px), (min-width: 801px) and (max-height: 820px) {
   .startsida-layout {
-    padding-top: 10px;
-    grid-template-rows: 54px minmax(0, 1fr);
+    padding-top: 8px;
+    grid-template-rows: 70px minmax(0, 1fr);
+  }
+  .sidlogga {
+    margin-top: 0;
+  }
+  .sidlogga img {
+    height: 64px;
+  }
+  .toppsok {
+    margin-top: 9px;
   }
   .huvudkort,
   .sidokort {
-    height: calc(100vh - 76px);
+    height: calc(100vh - 90px);
   }
 }
 /* Lagsidan utan valt lag */
@@ -1966,10 +1997,25 @@ tr.trupp-lank:hover td.lag span,
   /* En kolumn som aldrig blir bredare än skärmen (minmax(0, 1fr) hindrar
      breda tabeller och planen från att trycka ut sidan åt höger) */
   .startsida-layout {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     padding: 12px;
     gap: 12px;
     min-height: 0;
+  }
+
+  /* Överst: loggan till vänster och sökfältet bredvid */
+  .sidomeny,
+  .huvudkort,
+  .sidokort {
+    grid-column: 1 / -1;
+  }
+  .sidlogga {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .toppsok {
+    grid-row: 1;
+    grid-column: 2;
   }
 
   /* Menyn: fyra lika breda knappar på en rad */

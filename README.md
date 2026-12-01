@@ -45,6 +45,7 @@ nyheter.html        Nyheter och övergångar
 sok.html            Ett lags trupp
 spelare.html        En spelare
 css/style.css       All design (mobilanpassningen ligger sist i filen)
+ikoner/logga.svg    Loggan (egen teckning, typsnittet Caprasimo är inbäddat)
 js/api.js           Hämtar data från mellanhanden och sparar svaret en minut
 js/script.js        Körs på alla sidor (t.ex. klubbmärken som leder till truppen)
 js/sokfalt.js       Sökfältet längst upp på alla sidor

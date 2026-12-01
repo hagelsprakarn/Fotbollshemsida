@@ -503,7 +503,91 @@ async function hamtaUppstallning(matchId, env, ctx) {
   return { typ: "forvantad", lag: lag };
 }
 
-// Målen i en match: { klar, mal: [{ minut, spelare, assist, lag: "hemma"/"borta", straff, sjalvmal }] }
+// ============================================
+// VÄDER (från Open-Meteo, gratis och utan nyckel)
+// Vädret vid arenan vid avspark. ESPN säger vilken arena, Wikipedia var den ligger.
+// ============================================
+
+// ESPN skriver några länder på ett annat sätt än Open-Meteo
+const VADERLAND = {
+  "england": "united kingdom", "scotland": "united kingdom", "wales": "united kingdom",
+  "northern ireland": "united kingdom", "turkiye": "turkey", "czech republic": "czechia",
+  "holland": "netherlands", "the netherlands": "netherlands"
+};
+
+function landnamn(land) {
+  const namn = (land || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  return VADERLAND[namn] || namn;
+}
+
+// Var arenan ligger: { latitude, longitude } eller null. Vi letar efter arenans sida på
+// Wikipedia, för ESPN har ibland fel stad (Signal Iduna Park i Aue i stället för Dortmund).
+// Finns ingen sida används staden, men den måste ligga i rätt land (Sunderland finns också i USA).
+async function hittaPlats(plats) {
+  const adress = "https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=10" +
+    "&prop=coordinates|description&colimit=max&coprimary=all&gsrsearch=" +
+    encodeURIComponent(plats.arena + " " + plats.hemmalag + " stadium");
+  const svar = await fetch(adress, { headers: WIKI_HUVUD }).catch(function () { return null; });
+  if (svar && svar.ok) {
+    const data = await svar.json();
+    const sida = Object.values((data.query && data.query.pages) || {})
+      .sort(function (a, b) { return a.index - b.index; })
+      .find(function (p) {
+        // En arena i Europa (det finns t.ex. ett Etihad Park i New York)
+        return p.coordinates && p.coordinates[0].lon > -25 && p.coordinates[0].lon < 50 &&
+          /stadium|arena|ground|venue/i.test(p.description || "");
+      });
+    if (sida) return { latitude: sida.coordinates[0].lat, longitude: sida.coordinates[0].lon };
+  }
+
+  if (!plats.stad) return null;
+  const sok = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&name=" + encodeURIComponent(plats.stad));
+  if (!sok.ok) return null;
+  return ((await sok.json()).results || []).find(function (p) {
+    return landnamn(p.country) === landnamn(plats.land);
+  }) || null;
+}
+
+// Svarar med { grader, kod, vind } eller null
+async function hamtaVader(arena, utcDate) {
+  const avspark = new Date(utcDate);
+  const dagar = (avspark - Date.now()) / 86400000;
+  if (dagar > 14) return null;   // prognosen sträcker sig inte längre
+
+  const plats = await hittaPlats(arena);
+  if (!plats) return null;
+
+  // Prognosen har bara data från de senaste månaderna, äldre matcher finns i väderarkivet
+  const bas = dagar < -30 ? "https://archive-api.open-meteo.com/v1/archive" : "https://api.open-meteo.com/v1/forecast";
+  const dag = avspark.toISOString().slice(0, 10);
+  const svar = await fetch(bas + "?latitude=" + plats.latitude + "&longitude=" + plats.longitude +
+    "&hourly=temperature_2m,weather_code,wind_speed_10m&wind_speed_unit=ms&timezone=UTC&start_date=" + dag + "&end_date=" + dag);
+  if (!svar.ok) return null;
+  const timmar = (await svar.json()).hourly;
+  const i = avspark.getUTCHours();
+  if (!timmar || timmar.temperature_2m[i] === null || timmar.temperature_2m[i] === undefined) return null;
+  return {
+    grader: Math.round(timmar.temperature_2m[i]),
+    kod: timmar.weather_code[i],
+    vind: Math.round(timmar.wind_speed_10m[i])
+  };
+}
+
+// Vädret sparas en timme för kommande matcher och ett dygn för spelade, så att det inte
+// hämtas igen varje gång målen uppdateras
+async function sparatVader(matchId, arena, utcDate, ctx) {
+  const cacheNyckel = new Request("https://cache.lokal/vader/" + matchId);
+  const sparad = await caches.default.match(cacheNyckel);
+  if (sparad) return sparad.json();
+  const vader = await hamtaVader(arena, utcDate).catch(function () { return null; });
+  const sekunder = vader && new Date(utcDate) < new Date() ? 86400 : 3600;
+  ctx.waitUntil(caches.default.put(cacheNyckel, new Response(JSON.stringify(vader), {
+    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=" + sekunder }
+  })));
+  return vader;
+}
+
+// Målen, arenan och vädret i en match: { klar, arena, vader, mal: [{ minut, spelare, assist, lag: "hemma"/"borta", straff, sjalvmal }] }
 async function hamtaMal(matchId, env, ctx) {
   const espn = await hittaEspnMatch(matchId, env, ctx);
   if (espn.saknas) return { klar: false, mal: [] };
@@ -523,7 +607,22 @@ async function hamtaMal(matchId, env, ctx) {
         sjalvmal: Boolean(h.ownGoal)
       };
     });
-  return { klar: espnKlar(sammanfattning), mal: mal };
+
+  // Arenan och vädret där. På neutral plan säger hemmalaget inget om var arenan ligger.
+  const arena = (sammanfattning.gameInfo && sammanfattning.gameInfo.venue) || {};
+  const adress = arena.address || {};
+  const hemma = (tavling.competitors || []).find(function (c) { return c.homeAway === "home"; });
+  return {
+    klar: espnKlar(sammanfattning),
+    mal: mal,
+    arena: arena.fullName || "",
+    vader: arena.fullName ? await sparatVader(matchId, {
+      arena: arena.fullName,
+      hemmalag: hemma && !tavling.neutralSite ? hemma.team.displayName : "",
+      stad: adress.city,
+      land: adress.country
+    }, espn.utcDate, ctx) : null
+  };
 }
 
 // ============================================
@@ -1085,7 +1184,7 @@ export default {
       if (!/^\d+$/.test(matchId)) {
         return new Response("Saknar match-id", { status: 400, headers: headers });
       }
-      const cacheNyckel = new Request("https://cache.lokal/mal/" + matchId);
+      const cacheNyckel = new Request("https://cache.lokal/mal-v2/" + matchId);
       let svar = await caches.default.match(cacheNyckel);
       if (!svar) {
         let data;

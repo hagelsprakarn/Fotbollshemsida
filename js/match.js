@@ -17,12 +17,14 @@ function skapaLogga(lag) {
 }
 
 // Text under resultatet, t.ex. "Slut" eller "Avspark tis 20 okt 21:00"
-function statusText(match) {
+// ("kort" hoppar över datumet, som redan står i matchhuvudet)
+function statusText(match, kort) {
   if (match.status === "FINISHED") return "Slut";
   if (match.status === "IN_PLAY") return "Pågår";
   if (match.status === "PAUSED") return "Halvtid";
   if (match.status === "POSTPONED") return "Uppskjuten";
   if (match.status === "CANCELLED") return "Inställd";
+  if (kort) return "Avspark";
   return "Avspark " + new Date(match.utcDate).toLocaleString("sv-SE", {
     weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
   });
@@ -40,7 +42,7 @@ function byggMal(mal, match) {
     const kolumn = skapa("div", "ma-malkolumn " + sida);
     mal.filter(function (m) { return m.lag === sida; }).forEach(function (m) {
       const rad = skapa("div", "ma-malrad");
-      rad.appendChild(skapa("span", "ma-boll", "⚽"));
+      rad.appendChild(skapaIkon("boll", "ma-boll"));
       // Vid självmål tillhör målskytten det andra laget
       const spelarensLag = (sida === "hemma") !== m.sjalvmal ? match.homeTeam : match.awayTeam;
       const namn = skapa("a", "ma-malskytt", m.spelare);
@@ -83,15 +85,131 @@ function byggOversikt(match, mal) {
   return ruta;
 }
 
-// Överst: turnering, lagen och resultatet (eller avsparkstiden)
-function byggHuvud(match) {
+// Små ikoner i matchhuvudet, ritade som SVG
+const IKONER = {
+  // Fotboll: målen
+  boll: '<circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.8"/>' +
+    '<path d="M12 8.2l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z" fill="currentColor"/>' +
+    '<path d="M12 8.2V3M15.6 10.8l5-1.6M14.2 15l3.1 4.3M9.8 15l-3.1 4.3M8.4 10.8l-5-1.6" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+  kalender: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+  arena: '<ellipse cx="12" cy="9" rx="9" ry="4" fill="none" stroke="currentColor" stroke-width="1.8"/>' +
+    '<path d="M3 9v6c0 2.2 4 4 9 4s9-1.8 9-4V9" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+  sol: '<circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  halvklart: '<circle cx="8.5" cy="8.5" r="4" fill="currentColor" opacity="0.6"/><path d="M7 19a4 4 0 0 1 .4-8 5 5 0 0 1 9.3 1.3A3.4 3.4 0 0 1 17 19z" fill="currentColor"/>',
+  moln: '<path d="M7 18a4.5 4.5 0 0 1 .4-9 5.5 5.5 0 0 1 10.3 1.4A3.8 3.8 0 0 1 17.5 18z" fill="currentColor"/>',
+  dimma: '<path d="M4 8h16M3 12h18M5 16h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  regn: '<path d="M7 14a4 4 0 0 1 .4-8 5 5 0 0 1 9.3 1.3A3.4 3.4 0 0 1 17 14z" fill="currentColor"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  sno: '<path d="M7 14a4 4 0 0 1 .4-8 5 5 0 0 1 9.3 1.3A3.4 3.4 0 0 1 17 14z" fill="currentColor"/><g fill="currentColor"><circle cx="8" cy="18" r="1.2"/><circle cx="12" cy="20" r="1.2"/><circle cx="16" cy="18" r="1.2"/></g>',
+  aska: '<path d="M7 13a4 4 0 0 1 .4-8 5 5 0 0 1 9.3 1.3A3.4 3.4 0 0 1 17 13z" fill="currentColor"/><path d="M12.5 13l-3 5h2.5l-1 4 4-6h-2.5l1.5-3z" fill="currentColor"/>'
+};
+
+function skapaIkon(namn, klass) {
+  const ikon = skapa("span", "ma-ikon" + (klass ? " " + klass : ""));
+  ikon.setAttribute("aria-hidden", "true");
+  ikon.innerHTML = '<svg viewBox="0 0 24 24">' + IKONER[namn] + "</svg>";
+  return ikon;
+}
+
+// Open-Meteos väderkoder (WMO) som ikon och text
+function vaderFor(kod) {
+  if (kod === 0) return ["sol", "Klart"];
+  if (kod <= 2) return ["halvklart", "Halvklart"];
+  if (kod === 3) return ["moln", "Mulet"];
+  if (kod <= 48) return ["dimma", "Dimma"];
+  if (kod <= 57) return ["regn", "Duggregn"];
+  if (kod <= 67) return ["regn", "Regn"];
+  if (kod <= 77) return ["sno", "Snö"];
+  if (kod <= 82) return ["regn", "Regnskurar"];
+  if (kod <= 86) return ["sno", "Snöbyar"];
+  return ["aska", "Åska"];
+}
+
+// Raden med datum, arena och väder
+function byggMatchinfo(match, info) {
+  const rad = skapa("div", "ma-info");
+  function del(ikon, text, element) {
+    const ruta = element || skapa("span");
+    ruta.className = "ma-infodel";
+    ruta.appendChild(skapaIkon(ikon));
+    ruta.appendChild(skapa("span", "", text));
+    rad.appendChild(ruta);
+    return ruta;
+  }
+  const avspark = new Date(match.utcDate);
+  del("kalender", avspark.toLocaleDateString("sv-SE", { weekday: "short", day: "numeric", month: "long" }) +
+    ", " + avspark.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" }));
+  if (info && info.arena) del("arena", info.arena);
+  if (info && info.vader) {
+    const vader = vaderFor(info.vader.kod);
+    // Open-Meteo vill att man länkar till dem där vädret visas
+    const lank = document.createElement("a");
+    lank.href = "https://open-meteo.com/";
+    lank.target = "_blank";
+    lank.rel = "noopener";
+    del(vader[0], info.vader.grader + "° " + vader[1], lank).title =
+      "Vädret vid avspark. Vind " + info.vader.vind + " m/s. Väderdata från Open-Meteo.com";
+  }
+  return rad;
+}
+
+// Efternamnet: "James Maddison" -> "Maddison", "Micky van de Ven" -> "van de Ven"
+function efternamn(namn) {
+  const ord = namn.split(" ");
+  return ord.length > 1 ? ord.slice(1).join(" ") : namn;
+}
+
+// Målskyttarna under resultatet: hemmalaget till vänster, bollen i mitten, bortalaget till
+// höger. Flera mål av samma spelare står på en rad: "Maddison 35', 70'".
+// Klick på målskytten öppnar spelarsidan.
+function byggMalskyttar(mal, match) {
+  const ruta = skapa("div", "ma-skyttar");
+  function kolumn(sida) {
+    const lista = skapa("div", "ma-skyttkolumn " + sida);
+    const skyttar = new Map();
+    mal.filter(function (m) { return m.lag === sida && m.spelare; }).forEach(function (m) {
+      const nyckel = m.spelare + (m.sjalvmal ? "|sjalvmal" : "");
+      if (!skyttar.has(nyckel)) skyttar.set(nyckel, []);
+      skyttar.get(nyckel).push(m);
+    });
+    // Har två målskyttar samma efternamn skrivs hela namnet
+    const namnen = Array.from(skyttar.values()).map(function (l) { return efternamn(l[0].spelare); });
+    skyttar.forEach(function (malen) {
+      const forsta = malen[0];
+      const kort = efternamn(forsta.spelare);
+      const dubbel = namnen.filter(function (n) { return n === kort; }).length > 1;
+      // Vid självmål tillhör målskytten det andra laget
+      const spelarensLag = (sida === "hemma") !== forsta.sjalvmal ? match.homeTeam : match.awayTeam;
+      const rad = skapa("div", "ma-skytt");
+      const namn = skapa("a", "ma-malskytt", dubbel ? forsta.spelare : kort);
+      namn.href = spelarLank(forsta.spelare, spelarensLag.name || spelarensLag.shortName);
+      namn.title = forsta.spelare;
+      rad.appendChild(namn);
+      rad.appendChild(document.createTextNode(" " + malen.map(function (m) {
+        return m.minut + (m.straff ? " (str)" : "");
+      }).join(", ") + (forsta.sjalvmal ? " (självmål)" : "")));
+      lista.appendChild(rad);
+    });
+    return lista;
+  }
+  ruta.appendChild(kolumn("hemma"));
+  ruta.appendChild(skapaIkon("boll", "ma-bollikon"));
+  ruta.appendChild(kolumn("borta"));
+  return ruta;
+}
+
+// Överst: turnering och omgång, datum, arena och väder, lagen och resultatet (eller
+// avsparkstiden) och målskyttarna
+function byggHuvud(match, info) {
   const huvud = skapa("div", "ma-huvud");
 
+  const topp = skapa("div", "ma-topp");
   const tillbaka = skapa("a", "liga-tillbaka", "‹ Matcher");
   tillbaka.href = "matcher.html";
-  huvud.appendChild(tillbaka);
-
-  huvud.appendChild(skapa("div", "ma-turnering", match.competition.name));
+  topp.appendChild(tillbaka);
+  topp.appendChild(skapa("div", "ma-turnering", match.competition.name +
+    (match.matchday ? " Omgång " + match.matchday : "")));
+  huvud.appendChild(topp);
+  huvud.appendChild(byggMatchinfo(match, info));
 
   const rad = skapa("div", "ma-lagrad");
   [match.homeTeam, null, match.awayTeam].forEach(function (lag) {
@@ -103,7 +221,7 @@ function byggHuvud(match) {
       mitten.appendChild(skapa("div", "ma-resultat", resultat));
       // Pågående match får röd text, samma som LIVE i matchlistan
       const pagar = match.status === "IN_PLAY" || match.status === "PAUSED";
-      mitten.appendChild(skapa("div", "ma-status" + (pagar ? " live" : ""), statusText(match)));
+      mitten.appendChild(skapa("div", "ma-status" + (pagar ? " live" : ""), statusText(match, true)));
       rad.appendChild(mitten);
       return;
     }
@@ -114,6 +232,9 @@ function byggHuvud(match) {
     rad.appendChild(ruta);
   });
   huvud.appendChild(rad);
+  if (harStartat(match) && info && info.mal && info.mal.length > 0) {
+    huvud.appendChild(byggMalskyttar(info.mal, match));
+  }
   return huvud;
 }
 
@@ -336,7 +457,7 @@ async function visaMatch() {
     " – " + (match.awayTeam.shortName || match.awayTeam.name);
   // Lagen och resultatet står alltid överst, resten ligger i flikar så att inget behöver skrollas.
   // Innan matchen har börjat finns inget att visa i översikten, då öppnas uppställningen först.
-  kort.replaceChildren(byggHuvud(match), byggFlikar([
+  kort.replaceChildren(byggHuvud(match, mal), byggFlikar([
     { namn: "Översikt", innehall: byggOversikt(match, mal) },
     { namn: "Uppställning", innehall: byggUppstallning(uppstallning, match) },
     { namn: "Skadelista", innehall: byggSkadelista(skador, match) }

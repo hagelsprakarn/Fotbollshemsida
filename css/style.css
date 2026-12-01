@@ -1377,8 +1377,8 @@ tr.trupp-lank:hover td.lag span,
   line-height: 1.6;
 }
 .ma-boll {
-  margin-right: 4px;
-  font-size: 0.85em;
+  margin-right: 5px;
+  vertical-align: -0.2em;
 }
 .ma-malskytt {
   color: var(--farg-text);
@@ -1577,6 +1577,96 @@ tr.trupp-lank:hover td.lag span,
     width: min(100% - 4vw, 640px);
     margin-left: auto;
     margin-right: auto;
+  }
+}
+
+/* ============================================
+   MATCHHUVUDET
+   Turnering, datum/arena/väder, lagen med resultatet och målskyttarna
+   ============================================ */
+.ma-topp {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding-top: 1.2vh;
+}
+.ma-topp .liga-tillbaka {
+  justify-self: start;
+  margin: 0 2vw;
+}
+.ma-topp .ma-turnering {
+  margin: 0;
+  color: var(--farg-text);
+  font-weight: 600;
+}
+.ma-info {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 18px;
+  margin: 0.8vh 2vw 0;
+  padding: 0.6vh 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--farg-text-dampad);
+  font-size: clamp(11px, 0.8vw, 15px);
+}
+.ma-infodel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.ma-ikon {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 1.2em;
+  height: 1.2em;
+}
+.ma-ikon svg {
+  width: 100%;
+  height: 100%;
+}
+.ma-skyttar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0 14px;
+  margin: 0.8vh 2vw 0;
+  color: var(--farg-text-dampad);
+  font-size: clamp(11px, 0.8vw, 15px);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.ma-skyttkolumn.hemma {
+  text-align: right;
+}
+.ma-bollikon {
+  width: 1.25em;
+  height: 1.25em;
+  margin-top: 0.1em;
+}
+.ma-skytt .ma-malskytt {
+  color: inherit;
+}
+/* På datorn står lagnamnet bredvid märket: namn, märke, resultat, märke, namn */
+@media (min-width: 801px) {
+  .ma-lagrad {
+    width: min(100% - 4vw, 760px);
+    gap: 18px;
+  }
+  .ma-lag {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    text-align: left;
+  }
+  .ma-lag:first-child {
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+  .ma-lagnamn {
+    min-width: 0;
   }
 }
 

@@ -68,13 +68,15 @@ JodaFoot kan installeras som en app. Öppna hemsidan i mobilens webbläsare och 
 | Källa | Används till |
 |---|---|
 | [football-data.org](https://www.football-data.org/) | Matcher, resultat, tabeller, skytteligor, lag och trupper |
-| [ESPN](https://www.espn.com/soccer/) (öppet API) | Laguppställningar, målskyttar och klubbmärken |
-| [Wikipedia](https://en.wikipedia.org/) | Spelarnas karriär, landslag och meriter, övergångar och reservbilder |
+| [ESPN](https://www.espn.com/soccer/) (öppet API) | Laguppställningar, målskyttar, arenor och klubbmärken |
+| [Wikipedia](https://en.wikipedia.org/) | Spelarnas karriär, landslag och meriter, övergångar, reservbilder och var arenorna ligger |
 | [TheSportsDB](https://www.thesportsdb.com/) | Spelarbilder |
+| [Open-Meteo](https://open-meteo.com/) | Vädret vid avspark |
 | [Premier League Fantasy](https://fantasy.premierleague.com/) | Skadelistan (bara Premier League) |
 | BBC, Sky Sports, The Guardian, Aftonbladet, Expressen | Nyheter (RSS-flöden) |
 
 Texter och bilder från Wikipedia och Wikimedia är licensierade under [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/).
+Väderdata från Open-Meteo.com ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 ## Köra sidan på egen dator
 
@@ -96,7 +98,7 @@ football-data.org kräver en API-nyckel. Den finns **bara i Cloudflare**, aldrig
 
 **Lägg aldrig in API-nyckeln i någon fil i projektet.** Allt som pushas till GitHub är offentligt.
 
-Övriga källor (ESPN, Wikipedia, TheSportsDB, Fantasy-API:et och RSS-flödena) behöver ingen nyckel.
+Övriga källor (ESPN, Wikipedia, Open-Meteo, TheSportsDB, Fantasy-API:et och RSS-flödena) behöver ingen nyckel.
 
 ## Publicera ändringar
 

@@ -93,3 +93,29 @@ function gorTillTruppLank(element, lag) {
     window.location.href = lag.id ? "sok.html?lag=" + lag.id : "sok.html?lagnamn=" + encodeURIComponent(lag.namn);
   });
 }
+
+// 5. Bakåtpilen på mobilen (syns bara på små skärmar, se .bakat i style.css). Den behövs när
+// sidan är installerad som app, för då finns ingen bakåtknapp i webbläsaren.
+// Pilen syns bara om det finns en sida på JodaFoot att gå tillbaka till.
+(function () {
+  const knapp = document.createElement("button");
+  knapp.className = "bakat";
+  knapp.type = "button";
+  knapp.setAttribute("aria-label", "Gå tillbaka en sida");
+  knapp.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" ' +
+    'stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  knapp.addEventListener("click", function () { history.back(); });
+
+  function visaEllerDolj() {
+    // Nya webbläsare vet om man kan backa inom sidan, i äldre tittar vi på vilken sida man kom från
+    const kanBacka = window.navigation && "canGoBack" in window.navigation
+      ? window.navigation.canGoBack
+      : document.referrer.indexOf(window.location.origin) === 0;
+    knapp.hidden = !kanBacka;
+  }
+
+  visaEllerDolj();
+  document.body.appendChild(knapp);
+  // Körs också när man backar till en sida som webbläsaren har sparat
+  window.addEventListener("pageshow", visaEllerDolj);
+})();

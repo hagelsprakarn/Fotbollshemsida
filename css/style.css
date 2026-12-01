@@ -2239,3 +2239,39 @@ tr.trupp-lank:hover td.lag span,
 .ma-resultat {
   font-weight: 800;
 }
+
+/* Bakåtpilen: en liten rund knapp nere till vänster, bara på mobil och surfplatta.
+   Den ligger ovanpå sidan och tar därför ingen plats från innehållet. */
+.bakat {
+  display: none;
+}
+@media (max-width: 800px) {
+  .bakat {
+    position: fixed;
+    left: 12px;
+    bottom: 14px;
+    z-index: 40;   /* under sökresultaten */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 50%;
+    background-color: rgba(26, 13, 74, 0.85);
+    color: var(--farg-text);
+    cursor: pointer;
+  }
+  .bakat svg {
+    width: 22px;
+    height: 22px;
+  }
+  .bakat:active {
+    background-color: var(--farg-accent);
+  }
+  /* Plats längst ner, så att pilen inte täcker det sista på sidan */
+  body:has(.bakat:not([hidden])) .startsida-layout {
+    padding-bottom: 68px;
+  }
+}

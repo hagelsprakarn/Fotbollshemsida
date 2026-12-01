@@ -21,6 +21,7 @@ const FILER = [
   "js/api.js",
   "js/bladdra.js",
   "js/script.js",
+  "js/sokfalt.js",
   "js/foljer.js",
   "js/ligor.js",
   "js/matcher.js",

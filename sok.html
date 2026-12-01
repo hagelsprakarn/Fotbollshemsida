@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>JodaFoot – Sök</title>
-  <meta name="description" content="Sök bland lag och spelare i Europas största ligor och se trupper, tränare och spelarnas karriär.">
+  <title>JodaFoot – Lag</title>
+  <meta name="description" content="Trupper och tränare för lagen i Europas största ligor.">
   <link rel="stylesheet" href="css/style.css">
   <!-- Appen (PWA): namn, ikon och färg när sidan läggs till på hemskärmen -->
   <link rel="manifest" href="manifest.json">
@@ -22,13 +22,10 @@
       <a href="ligor.html">Ligor</a>
       <a href="matcher.html">Matcher</a>
       <a href="nyheter.html">Nyheter</a>
-      <a href="sok.html">Sök</a>
     </nav>
 
-    <!-- Sökfältet och resultaten, eller ett lags trupp -->
+    <!-- Ett lags trupp -->
     <main class="huvudkort" id="sok-kort">
-      <h1 class="kort-rubrik">Sök</h1>
-      <input type="search" class="sok-falt" id="sok-falt" placeholder="Sök lag eller spelare, t.ex. Harry Kane" autocomplete="off">
       <div id="sok-innehall"></div>
     </main>
 
@@ -37,6 +34,7 @@
 
   <script src="js/api.js"></script>
   <script src="js/script.js"></script>
+  <script src="js/sokfalt.js"></script>
   <script src="js/sok.js"></script>
 </body>
 </html>

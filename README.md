@@ -12,7 +12,7 @@ JodaFoot är en fotbollshemsida för Europas största ligor: Premier League, La 
 | **Ligor** | Tabell och skytteliga för varje liga, och senaste omgången i högra rutan. |
 | **Matcher** | Dagens matcher och resultaten från igår och idag. Uppdateras varje minut. |
 | **Nyheter** | De senaste fotbollsnyheterna och de senaste övergångarna i topp 5-ligorna. |
-| **Sök** | Sök bland alla lag och cirka 3 000 spelare. Visar lagets trupp med tränare. |
+| **Sökfältet** (längst upp på alla sidor) | Sök bland alla lag och cirka 3 000 spelare. Ett lag öppnar truppen med tränare, en spelare öppnar spelarsidan. |
 
 Dessutom finns:
 
@@ -42,11 +42,12 @@ ligor.html          Ligor: tabell, skytteliga, senaste omgången
 matcher.html        Matcher
 match.html          En match
 nyheter.html        Nyheter och övergångar
-sok.html            Sök och lagens trupper
+sok.html            Ett lags trupp
 spelare.html        En spelare
 css/style.css       All design (mobilanpassningen ligger sist i filen)
 js/api.js           Hämtar data från mellanhanden och sparar svaret en minut
 js/script.js        Körs på alla sidor (t.ex. klubbmärken som leder till truppen)
+js/sokfalt.js       Sökfältet längst upp på alla sidor
 js/bladdra.js       Bläddra mellan sidor med pilar (Matcher och Nyheter)
 js/<sida>.js        Koden för respektive sida
 worker/worker.js    Mellanhanden på Cloudflare

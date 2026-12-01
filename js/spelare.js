@@ -1,7 +1,7 @@
 // Spelarsidan (spelare.html): allt om en spelare. Vilken spelare det är står i adressen,
 // t.ex. spelare.html?namn=Pedri&lag=FC%20Barcelona
 // Karriär, landslag, längd och meriter kommer från spelarens Wikipedia-sida (via mellanhanden).
-// Ålder, land och klubbmärke kommer från football-data (samma data som Sök-sidan).
+// Ålder, land och klubbmärke kommer från football-data (samma data som sökfältet).
 
 // Hjälpfunktion: skapar ett element med en klass och en text
 function skapa(tagg, klass, text) {
@@ -71,7 +71,7 @@ function turneringSvenska(text) {
   return traff ? traff[1] : text;
 }
 
-// Fotbollsdata från Sök-sidans data: samma lag (namnet i adressen) och samma spelare
+// Fotbollsdata från sökfältets data: samma lag (namnet i adressen) och samma spelare
 function hittaFdSpelare(sokdata, namn, lagnamn) {
   if (!sokdata || !sokdata.lag) return null;
   const lag = sokdata.lag.find(function (l) {
@@ -128,7 +128,7 @@ function visaSpelare(wiki, fd, namn, lagnamn) {
   kort.replaceChildren();
 
   const tillbaka = skapa("a", "liga-tillbaka", "‹ Tillbaka");
-  tillbaka.href = "sok.html";
+  tillbaka.href = "foljer.html";
   tillbaka.addEventListener("click", function (e) {
     // Kom man hit från en annan sida på JodaFoot går vi tillbaka dit
     if (document.referrer.indexOf(window.location.host) >= 0) {
@@ -161,7 +161,7 @@ function visaSpelare(wiki, fd, namn, lagnamn) {
   const klubbnamn = (fdLag && fdLag.kort) || (wiki && wiki.klubb) || lagnamn;
   klubb.appendChild(skapa("span", "", klubbnamn + (wiki && wiki.nummer ? "  ·  #" + wiki.nummer : "")));
   if (fdLag) {
-    // Klick på klubben visar lagets trupp på Sök-sidan
+    // Klick på klubben visar lagets trupp
     klubb.classList.add("sp-klickbar");
     klubb.addEventListener("click", function () { window.location.href = "sok.html?lag=" + fdLag.id; });
   }

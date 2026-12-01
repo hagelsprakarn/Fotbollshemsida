@@ -1,6 +1,5 @@
-// Sök-sidan (sok.html): sök bland alla lag och spelare i topp 5-ligorna och
-// Champions League. Klickar man på ett lag visas truppen, och klickar man på
-// en spelare öppnas spelarsidan (spelare.html).
+// Lagsidan (sok.html): ett lags trupp. Man kommer hit från sökfältet längst upp (js/sokfalt.js)
+// eller genom att klicka på ett klubbmärke. Klickar man på en spelare öppnas spelarsidan.
 // Valt lag och spelare står i adressen, t.ex. sok.html?lag=5&spelare=8004
 
 // Hjälpfunktion: skapar ett element med en klass och en text
@@ -13,9 +12,6 @@ function skapa(tagg, klass, text) {
 
 // Alla lag (med trupp) från mellanhanden. Hämtas en gång när sidan laddas.
 let allaLag = [];
-
-// Sant om man kom till ett lags trupp från en annan sida (t.ex. genom att klicka på ett klubbmärke)
-let tillbakaTillForraSidan = false;
 
 // Hittar ett lag med namnet, t.ex. "Liverpool" -> "Liverpool FC". Det kortare namnet
 // måste vara början på det längre, så att "Manchester United" inte blir Manchester City.
@@ -48,10 +44,6 @@ function positionsgrupp(position) {
   if (/back|defen/i.test(position)) return 1;
   if (/midfield/i.test(position)) return 2;
   return 3;
-}
-
-function positionSvenska(position) {
-  return ["Målvakt", "Försvarare", "Mittfältare", "Anfallare"][positionsgrupp(position)];
 }
 
 function alder(fodd) {
@@ -94,79 +86,12 @@ function uppdateraAdress(lag, spelare) {
   history.replaceState(null, "", "sok.html" + (delar.length ? "?" + delar.join("&") : ""));
 }
 
-// ============================================
-// SÖKRESULTAT
-// ============================================
-
-function byggLagResultat(lag) {
-  const rad = skapa("div", "sok-rad");
-  rad.appendChild(skapaLogga(lag.logga, "sok-logga"));
-  const text = skapa("div", "sok-text");
-  text.appendChild(skapa("div", "sok-namn", lag.kort));
-  text.appendChild(skapa("div", "sok-info", lag.ligor.join(" · ")));
-  rad.appendChild(text);
-  rad.addEventListener("click", function () { visaTrupp(lag); });
-  return rad;
-}
-
-function byggSpelarResultat(spelare, lag) {
-  const rad = skapa("div", "sok-rad");
-  rad.appendChild(byggAnsikte(spelare, lag, "sok-ansikte"));
-  const text = skapa("div", "sok-text");
-  text.appendChild(skapa("div", "sok-namn", spelare.namn));
-  const info = skapa("div", "sok-info sok-lagrad");
-  info.appendChild(skapaLogga(lag.logga, "sok-litenlogga"));
-  info.appendChild(skapa("span", "", lag.kort + " · " + positionSvenska(spelare.position)));
-  text.appendChild(info);
-  rad.appendChild(text);
-  rad.addEventListener("click", function () { oppnaSpelare(spelare, lag); });
-  return rad;
-}
-
 // Öppnar spelarsidan. Först sparas laget och spelaren i adressen, så att man kommer
 // tillbaka till lagets trupp med spelaren markerad när man trycker på Tillbaka.
 function oppnaSpelare(spelare, lag) {
   uppdateraAdress(lag, spelare);
   window.location.href = "spelare.html?namn=" + encodeURIComponent(spelare.namn) +
     "&lag=" + encodeURIComponent(lag.namn);
-}
-
-function visaResultat(sokord) {
-  const innehall = document.getElementById("sok-innehall");
-  innehall.replaceChildren();
-  const ord = forenkla(sokord).trim();
-  if (ord.length < 2) {
-    innehall.appendChild(skapa("p", "mr-meddelande", "Skriv minst två bokstäver för att söka bland lag och spelare."));
-    return;
-  }
-
-  const lag = allaLag.filter(function (l) {
-    return forenkla(l.namn).includes(ord) || forenkla(l.kort).includes(ord) || forenkla(l.tla) === ord;
-  }).slice(0, 8);
-
-  // Alla ord i sökningen ska finnas i namnet, så "kane harry" hittar också Harry Kane
-  const sokdelar = ord.split(/\s+/);
-  const spelare = [];
-  allaLag.forEach(function (l) {
-    l.spelare.forEach(function (s) {
-      const namn = forenkla(s.namn);
-      if (sokdelar.every(function (d) { return namn.includes(d); })) spelare.push({ spelare: s, lag: l });
-    });
-  });
-
-  if (lag.length === 0 && spelare.length === 0) {
-    innehall.appendChild(skapa("p", "mr-meddelande", "Inga lag eller spelare hittades."));
-    return;
-  }
-
-  if (lag.length > 0) {
-    innehall.appendChild(skapa("h2", "mr-dag", "Lag"));
-    lag.forEach(function (l) { innehall.appendChild(byggLagResultat(l)); });
-  }
-  if (spelare.length > 0) {
-    innehall.appendChild(skapa("h2", "mr-dag", "Spelare"));
-    spelare.slice(0, 20).forEach(function (t) { innehall.appendChild(byggSpelarResultat(t.spelare, t.lag)); });
-  }
 }
 
 // ============================================
@@ -177,19 +102,16 @@ function visaTrupp(lag, valdSpelare) {
   const innehall = document.getElementById("sok-innehall");
   innehall.replaceChildren();
   uppdateraAdress(lag, valdSpelare);
+  document.title = "JodaFoot – " + lag.kort;
 
-  // Kom man hit genom att klicka på ett klubbmärke på en annan sida går "Tillbaka" dit,
-  // annars tillbaka till sökresultaten
-  const tillbaka = skapa("a", "liga-tillbaka", tillbakaTillForraSidan ? "‹ Tillbaka" : "‹ Tillbaka till sökningen");
-  tillbaka.href = "#";
+  // Tillbaka går till sidan man kom från på JodaFoot, annars till Följer
+  const tillbaka = skapa("a", "liga-tillbaka", "‹ Tillbaka");
+  tillbaka.href = "foljer.html";
   tillbaka.addEventListener("click", function (e) {
-    e.preventDefault();
-    if (tillbakaTillForraSidan) {
+    if (document.referrer.indexOf(window.location.host) >= 0) {
+      e.preventDefault();
       history.back();
-      return;
     }
-    uppdateraAdress(null, null);
-    visaResultat(document.getElementById("sok-falt").value);
   });
   innehall.appendChild(tillbaka);
 
@@ -245,40 +167,43 @@ function visaTrupp(lag, valdSpelare) {
 // ============================================
 
 async function startaSok() {
-  const falt = document.getElementById("sok-falt");
   const innehall = document.getElementById("sok-innehall");
-  innehall.appendChild(skapa("p", "mr-meddelande", "Hämtar lag och spelare..."));
+  const parametrar = new URLSearchParams(window.location.search);
 
+  // Inget lag valt: visa var man söker
+  if (!parametrar.get("lag") && !parametrar.get("lagnamn")) {
+    visaSokLage("");
+    return;
+  }
+
+  innehall.appendChild(skapa("p", "mr-meddelande", "Hämtar laget..."));
   const data = await hamtaFranApi("/sokdata");
   if (!data || !data.lag || data.lag.length === 0) {
-    innehall.replaceChildren(skapa("p", "mr-meddelande", "Kunde inte hämta lagen. Vänta en minut och ladda om sidan."));
+    innehall.replaceChildren(skapa("p", "mr-meddelande", "Kunde inte hämta laget. Vänta en minut och ladda om sidan."));
     return;
   }
   allaLag = data.lag;
 
-  falt.addEventListener("input", function () {
-    tillbakaTillForraSidan = false;   // nu söker man själv, då ska Tillbaka gå till sökningen
-    uppdateraAdress(null, null);
-    visaResultat(falt.value);
-  });
-
-  // Står ett lag (och kanske en spelare) i adressen visar vi det direkt.
-  // Laget kan anges med id (?lag=81) eller med namn (?lagnamn=Liverpool).
-  const parametrar = new URLSearchParams(window.location.search);
+  // Laget kan anges med id (?lag=81) eller med namn (?lagnamn=Liverpool)
   const lag = allaLag.find(function (l) { return String(l.id) === parametrar.get("lag"); }) ||
     hittaLagMedNamn(parametrar.get("lagnamn"));
-  const franAnnanSida = document.referrer.indexOf(window.location.host) >= 0 &&
-    document.referrer.indexOf("sok.html") < 0;
   if (lag) {
-    tillbakaTillForraSidan = franAnnanSida;
     const spelare = lag.spelare.find(function (s) { return String(s.id) === parametrar.get("spelare"); });
     visaTrupp(lag, spelare);
   } else {
-    // Hittades inte laget med namnet söker vi på namnet i stället
-    falt.value = parametrar.get("lagnamn") || "";
-    visaResultat(falt.value);
-    falt.focus();
+    // Hittades inte laget söker vi på namnet i stället
+    visaSokLage(parametrar.get("lagnamn") || "");
   }
+}
+
+// Ber besökaren använda sökfältet längst upp
+function visaSokLage(sokord) {
+  const innehall = document.getElementById("sok-innehall");
+  innehall.replaceChildren(skapa("p", "sok-tomt", sokord
+    ? "Laget " + sokord + " finns inte bland lagen på JodaFoot."
+    : "Sök efter ett lag eller en spelare i sökfältet längst upp."));
+  const falt = document.getElementById("toppsok-falt");
+  if (falt && !sokord) falt.focus();
 }
 
 startaSok();

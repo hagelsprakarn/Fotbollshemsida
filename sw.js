@@ -58,7 +58,11 @@ self.addEventListener("fetch", function (e) {
   if (fraga.method !== "GET" || new URL(fraga.url).origin !== self.location.origin) return;
 
   e.respondWith(
-    fetch(fraga).then(function (svar) {
+    // "no-cache": fråga alltid GitHub om filen har ändrats, i stället för att använda webbläsarens
+    // egen kopia (den kan vara upp till tio minuter gammal, och då blandas nya och gamla filer)
+    fetch(fraga, { cache: "no-cache" }).catch(function () {
+      return fetch(fraga);   // gick inte det, hämta som vanligt
+    }).then(function (svar) {
       // Spara en kopia av det senaste svaret, så att det finns om nätet försvinner
       if (svar.ok) {
         const kopia = svar.clone();

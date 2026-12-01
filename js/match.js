@@ -567,8 +567,9 @@ async function visaMatch() {
 
   const [match, uppstallning, skador, mal] = await Promise.all([
     hamtaFranApi("/matches/" + id),
-    hamtaFranApi("/uppstallning?id=" + id),
-    hamtaFranApi("/skador"),
+    // "v=2" ger nya adresser, så att webbläsaren inte använder sparade svar i den gamla formen
+    hamtaFranApi("/uppstallning?v=2&id=" + id),
+    hamtaFranApi("/skador?v=2"),
     hamtaFranApi("/mal?id=" + id)
   ]);
 
